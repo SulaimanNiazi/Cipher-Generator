@@ -40,7 +40,7 @@ class CipherGenerator:
         Label(self.window, text="Cipher Table:", anchor="w").grid(row=0, column=1, sticky="nsew", padx=10, pady=10)
 
         tableFrame = Frame(self.window)
-        tableFrame.grid(row=1, column=1, sticky="nsew", padx=10, pady=10)
+        tableFrame.grid(row=1, column=1, rowspan=2, sticky="nsew", padx=10, pady=10)
         scrollY = Scrollbar(tableFrame, orient="vertical")
         scrollX = Scrollbar(tableFrame, orient="horizontal")
         
@@ -56,10 +56,11 @@ class CipherGenerator:
         scrollY.pack(side="right", fill="y")
 
         self.table.pack(side="left", fill="both", expand=True)
+
+        self.table.tag_configure('oddrow', background="#d3d3d3")
+        self.table.tag_configure('evenrow', background="#aaaaaa")
         
         def on_double_click(event):
-            self.updatingTable = True
-
             region = self.table.identify("region", event.x, event.y)
             if region != "cell": return  # prevents editing headers
 
@@ -73,39 +74,35 @@ class CipherGenerator:
             entry.place(x=x, y=y, width=w, height=h)
             entry.insert(0, old_value)
             entry.focus()
-            
-            def exitEdit(event=None):
-                entry.destroy()
-                self.updatingTable = False
 
             def saveEdit(event):
                 new_value = entry.get()
                 self.table.set(row_id, col_id, new_value)
-                exitEdit()
+                
+                rows = self.getTableRows()
+                if rows:
+                    rows+=[['','']]
+                    self.table.delete(*self.table.get_children())
+                    for i in range(len(rows)): self.table.insert("", "end", values=rows[i], tags=('evenrow' if i % 2 == 0 else 'oddrow',))
+                
+                entry.destroy()
 
             entry.bind("<Return>", saveEdit)
             entry.bind("<FocusOut>", saveEdit)
-            entry.bind("<Escape>", exitEdit)
+            entry.bind("<Escape>", func=lambda: entry.destroy())
         
         self.table.bind("<Double-1>", on_double_click)
         
         self.updatingTable = False
-        self.updateTable()
+        self.table.insert("", "end", tags=("oddrow",))
         
-        Button(self.window, text="Add Row", command=self.updateTable).grid(row=2, column=1, sticky="nsew", padx=10, pady=10)
-
-    def updateTable(self):
-        if self.updatingTable: return
-        
+    def getTableRows(self):
         rows = []
         for item in self.table.get_children():
             values = self.table.item(item)["values"]
             if len(values)==2:
                 if values[0].strip() or values[1].strip(): rows.append(values)
-        
-        self.table.delete(*self.table.get_children())
-        for row in rows: self.table.insert("", "end", values=row)
-        self.table.insert("", "end")
+        return rows
         
     def encipher(self, event=None):
         self.encText.delete("1.0", "end")
