@@ -1,4 +1,4 @@
-from tkinter import Tk, Label, Text, Button, END, messagebox, Frame, Scrollbar, Entry
+from tkinter import Tk, Label, Text, Button, messagebox, Frame, Scrollbar, Entry
 from tkinter.ttk import Treeview
 
 class CipherGenerator:
@@ -16,23 +16,24 @@ class CipherGenerator:
         self.window.rowconfigure(1, weight=100)
         self.window.rowconfigure(2, weight=1)
         
-        
         def copy_to_clipboard(text_widget):
-            data = text_widget.get("1.0", END).strip()
+            data = text_widget.get("1.0", "end").strip()
             self.window.clipboard_clear()
             self.window.clipboard_append(data)
             messagebox.showinfo("Success", "Text copied to clipboard!")
 
-        # Decrypted section
-        Label(self.window, text="Enter Un-encrypted / Decrypted text:", anchor="w").grid(row=0, column=0, sticky="nsew", padx=10, pady=10)
+        # Deciphered section
+        Label(self.window, text="Enter Normal / Deciphered text:", anchor="w").grid(row=0, column=0, sticky="nsew", padx=10, pady=10)
         self.decText = Text(self.window, height=20)
         self.decText.grid(row=1, column=0, sticky="nsew", padx=10, pady=10)
+        self.decText.bind("<Return>", self.encipher)
         Button(self.window, text="Copy to Clipboard", command=lambda: copy_to_clipboard(self.decText)).grid(row=2, column=0, sticky="nsew", padx=10, pady=10)
 
-        # Encrypted section
-        Label(self.window, text="Enter Encrypted text:", anchor="w").grid(row=0, column=2, sticky="nsew", padx=10, pady=10)
+        # Enciphered section
+        Label(self.window, text="Enter Ciphered text:", anchor="w").grid(row=0, column=2, sticky="nsew", padx=10, pady=10)
         self.encText = Text(self.window, height=20)
         self.encText.grid(row=1, column=2, sticky="nsew", padx=10, pady=10)
+        self.encText.bind("<Return>", self.decipher)
         Button(self.window, text="Copy to Clipboard", command=lambda: copy_to_clipboard(self.encText)).grid(row=2, column=2, sticky="nsew", padx=10, pady=10)
 
         # Cipher table section
@@ -77,7 +78,7 @@ class CipherGenerator:
                 entry.destroy()
                 self.updatingTable = False
 
-            def saveEdit(event=None):
+            def saveEdit(event):
                 new_value = entry.get()
                 self.table.set(row_id, col_id, new_value)
                 exitEdit()
@@ -105,17 +106,28 @@ class CipherGenerator:
         self.table.delete(*self.table.get_children())
         for row in rows: self.table.insert("", "end", values=row)
         self.table.insert("", "end")
-
-def main():
-    while True:
-        entered = input('>').strip()
         
-        if entered:
-            words = [f' {w} ' for w in entered.split() if w]
+    def encipher(self, event=None):
+        self.encText.delete("1.0", "end")
+        text = self.decText.get("1.0", "end").strip()
+        if text:
+            words = [f' {w} ' for w in text.split() if w]
             print(words)
             
             output = " ".join(word.strip() for word in words)
-            print('Output: ', output)
+
+            self.encText.insert("1.0", output)
+
+    def decipher(self, event=None):
+        self.decText.delete("1.0", "end")
+        text = self.encText.get("1.0", "end").strip()
+        if text:
+            words = [f' {w} ' for w in text.split() if w]
+            print(words)
+            
+            output = " ".join(word.strip() for word in words)
+
+            self.decText.insert("1.0", output)
 
 if __name__== "__main__":
     app = CipherGenerator()
