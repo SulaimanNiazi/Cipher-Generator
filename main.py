@@ -1,6 +1,5 @@
 from tkinter import Tk, Label, Text, Button, END, messagebox, Frame, Scrollbar, Entry
-from tkinter.ttk import Treeview, Style
-from tkinter.font import nametofont
+from tkinter.ttk import Treeview
 
 class CipherGenerator:
     def __init__(self):
@@ -56,50 +55,56 @@ class CipherGenerator:
         scrollY.pack(side="right", fill="y")
 
         self.table.pack(side="left", fill="both", expand=True)
-        self.updateTable()
         
-        Button(self.window, text="Add Row", command=self.updateTable).grid(row=2, column=1, sticky="nsew", padx=10, pady=10)
-        
-    def makeTableEditable(self, tree):
         def on_double_click(event):
-            region = tree.identify("region", event.x, event.y)
+            self.updatingTable = True
+
+            region = self.table.identify("region", event.x, event.y)
             if region != "cell": return  # prevents editing headers
 
-            row_id = tree.identify_row(event.y)
-            col_id = tree.identify_column(event.x)
+            row_id = self.table.identify_row(event.y)
+            col_id = self.table.identify_column(event.x)
             if not row_id or not col_id: return
 
-            x, y, w, h = tree.bbox(row_id, col_id)
-            old_value = tree.set(row_id, col_id)
-            entry = Entry(tree)
+            x, y, w, h = self.table.bbox(row_id, col_id)
+            old_value = self.table.set(row_id, col_id)
+            entry = Entry(self.table)
             entry.place(x=x, y=y, width=w, height=h)
             entry.insert(0, old_value)
             entry.focus()
+            
+            def exitEdit(event=None):
+                entry.destroy()
+                self.updatingTable = False
 
-            def save_edit(event=None):
+            def saveEdit(event=None):
                 new_value = entry.get()
-                tree.set(row_id, col_id, new_value)
-                entry.destroy()
+                self.table.set(row_id, col_id, new_value)
+                exitEdit()
 
-            def cancel_edit(event=None):
-                entry.destroy()
-
-            entry.bind("<Return>", save_edit)
-            entry.bind("<Escape>", cancel_edit)
-
-        tree.bind("<Double-1>", on_double_click)
+            entry.bind("<Return>", saveEdit)
+            entry.bind("<FocusOut>", saveEdit)
+            entry.bind("<Escape>", exitEdit)
         
+        self.table.bind("<Double-1>", on_double_click)
+        
+        self.updatingTable = False
+        self.updateTable()
+        
+        Button(self.window, text="Add Row", command=self.updateTable).grid(row=2, column=1, sticky="nsew", padx=10, pady=10)
+
     def updateTable(self):
+        if self.updatingTable: return
+        
         rows = []
         for item in self.table.get_children():
             values = self.table.item(item)["values"]
             if len(values)==2:
                 if values[0].strip() or values[1].strip(): rows.append(values)
-        print(rows)
+        
         self.table.delete(*self.table.get_children())
         for row in rows: self.table.insert("", "end", values=row)
         self.table.insert("", "end")
-        self.makeTableEditable(self.table)
 
 def main():
     while True:
