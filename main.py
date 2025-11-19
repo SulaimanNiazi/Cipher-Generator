@@ -56,51 +56,50 @@ class CipherGenerator:
         scrollY.pack(side="right", fill="y")
 
         self.table.pack(side="left", fill="both", expand=True)
-        self.makeTableEditable(self.table)
+        self.updateTable()
         
-        Button(self.window, text="Add Row", command=lambda: self.table.insert("", "end")).grid(row=2, column=1, sticky="nsew", padx=10, pady=10)
-        
-        # Font for measuring column width
-        self.font = nametofont(Style().lookup("Treeview", "font") or "TkDefaultFont")
+        Button(self.window, text="Add Row", command=self.updateTable).grid(row=2, column=1, sticky="nsew", padx=10, pady=10)
         
     def makeTableEditable(self, tree):
         def on_double_click(event):
             region = tree.identify("region", event.x, event.y)
-
             if region != "cell": return  # prevents editing headers
 
             row_id = tree.identify_row(event.y)
             col_id = tree.identify_column(event.x)
-
             if not row_id or not col_id: return
 
-            # Cell bbox (x, y, width, height)
             x, y, w, h = tree.bbox(row_id, col_id)
-
-            # Current cell value
             old_value = tree.set(row_id, col_id)
-
-            # Create Entry widget
             entry = Entry(tree)
             entry.place(x=x, y=y, width=w, height=h)
             entry.insert(0, old_value)
             entry.focus()
 
-            # Save changes
             def save_edit(event=None):
                 new_value = entry.get()
                 tree.set(row_id, col_id, new_value)
                 entry.destroy()
 
-            # Cancel on Escape
             def cancel_edit(event=None):
                 entry.destroy()
 
             entry.bind("<Return>", save_edit)
-            entry.bind("<FocusOut>", save_edit)
             entry.bind("<Escape>", cancel_edit)
 
         tree.bind("<Double-1>", on_double_click)
+        
+    def updateTable(self):
+        rows = []
+        for item in self.table.get_children():
+            values = self.table.item(item)["values"]
+            if len(values)==2:
+                if values[0].strip() or values[1].strip(): rows.append(values)
+        print(rows)
+        self.table.delete(*self.table.get_children())
+        for row in rows: self.table.insert("", "end", values=row)
+        self.table.insert("", "end")
+        self.makeTableEditable(self.table)
 
 def main():
     while True:
