@@ -1,15 +1,118 @@
-from os import name, system
+from tkinter import Tk, Label, Text, Button, END, messagebox, Frame, Scrollbar, Entry
+from tkinter.ttk import Treeview, Style
+from tkinter.font import nametofont
+
+class CipherGenerator:
+    def __init__(self):
+        self.window = Tk()
+        self.window.title('Cipher Generator')
+        self.window.geometry('1000x500')
+        self.window.minsize(700, 300)
+
+        # Configure grid layout (3 equal columns)
+        self.window.columnconfigure(0, weight=1)
+        self.window.columnconfigure(1, weight=1, minsize=200)
+        self.window.columnconfigure(2, weight=1)
+        self.window.rowconfigure(0, weight=1)
+        self.window.rowconfigure(1, weight=100)
+        self.window.rowconfigure(2, weight=1)
+        
+        
+        def copy_to_clipboard(text_widget):
+            data = text_widget.get("1.0", END).strip()
+            self.window.clipboard_clear()
+            self.window.clipboard_append(data)
+            messagebox.showinfo("Success", "Text copied to clipboard!")
+
+        # Decrypted section
+        Label(self.window, text="Enter Un-encrypted / Decrypted text:", anchor="w").grid(row=0, column=0, sticky="nsew", padx=10, pady=10)
+        self.decText = Text(self.window, height=20)
+        self.decText.grid(row=1, column=0, sticky="nsew", padx=10, pady=10)
+        Button(self.window, text="Copy to Clipboard", command=lambda: copy_to_clipboard(self.decText)).grid(row=2, column=0, sticky="nsew", padx=10, pady=10)
+
+        # Encrypted section
+        Label(self.window, text="Enter Encrypted text:", anchor="w").grid(row=0, column=2, sticky="nsew", padx=10, pady=10)
+        self.encText = Text(self.window, height=20)
+        self.encText.grid(row=1, column=2, sticky="nsew", padx=10, pady=10)
+        Button(self.window, text="Copy to Clipboard", command=lambda: copy_to_clipboard(self.encText)).grid(row=2, column=2, sticky="nsew", padx=10, pady=10)
+
+        # Cipher table section
+        Label(self.window, text="Cipher Table:", anchor="w").grid(row=0, column=1, sticky="nsew", padx=10, pady=10)
+
+        tableFrame = Frame(self.window)
+        tableFrame.grid(row=1, column=1, sticky="nsew", padx=10, pady=10)
+        scrollY = Scrollbar(tableFrame, orient="vertical")
+        scrollX = Scrollbar(tableFrame, orient="horizontal")
+        
+        self.table = Treeview(tableFrame, columns=('Col1', 'Col2'), show='headings', yscrollcommand=scrollY.set, xscrollcommand=scrollX.set)
+        self.table.heading("Col1", text="Find")
+        self.table.heading("Col2", text="Replace")
+        self.table.column("Col1", width=80, anchor="center", stretch=False)
+        self.table.column("Col2", width=80, anchor="center", stretch=False)
+
+        scrollX.config(command=self.table.xview)
+        scrollX.pack(side="bottom", fill="x")
+        scrollY.config(command=self.table.yview)
+        scrollY.pack(side="right", fill="y")
+
+        self.table.pack(side="left", fill="both", expand=True)
+        self.makeTableEditable(self.table)
+        
+        Button(self.window, text="Add Row", command=lambda: self.table.insert("", "end")).grid(row=2, column=1, sticky="nsew", padx=10, pady=10)
+        
+        # Font for measuring column width
+        self.font = nametofont(Style().lookup("Treeview", "font") or "TkDefaultFont")
+        
+    def makeTableEditable(self, tree):
+        def on_double_click(event):
+            region = tree.identify("region", event.x, event.y)
+
+            if region != "cell": return  # prevents editing headers
+
+            row_id = tree.identify_row(event.y)
+            col_id = tree.identify_column(event.x)
+
+            if not row_id or not col_id: return
+
+            # Cell bbox (x, y, width, height)
+            x, y, w, h = tree.bbox(row_id, col_id)
+
+            # Current cell value
+            old_value = tree.set(row_id, col_id)
+
+            # Create Entry widget
+            entry = Entry(tree)
+            entry.place(x=x, y=y, width=w, height=h)
+            entry.insert(0, old_value)
+            entry.focus()
+
+            # Save changes
+            def save_edit(event=None):
+                new_value = entry.get()
+                tree.set(row_id, col_id, new_value)
+                entry.destroy()
+
+            # Cancel on Escape
+            def cancel_edit(event=None):
+                entry.destroy()
+
+            entry.bind("<Return>", save_edit)
+            entry.bind("<FocusOut>", save_edit)
+            entry.bind("<Escape>", cancel_edit)
+
+        tree.bind("<Double-1>", on_double_click)
 
 def main():
     while True:
-        entered = input('Input: ').strip().lower()
+        entered = input('>').strip()
         
         if entered:
-            words = [w for w in entered.split() if w]
+            words = [f' {w} ' for w in entered.split() if w]
+            print(words)
             
-            output = " ".join(word for word in words)
+            output = " ".join(word.strip() for word in words)
             print('Output: ', output)
 
 if __name__== "__main__":
-    system('cls' if name == 'nt' else 'clear')
-    main()
+    app = CipherGenerator()
+    app.window.mainloop()
