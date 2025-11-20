@@ -10,7 +10,7 @@ class CipherGenerator:
 
         # Configure grid layout (3 equal columns)
         self.window.columnconfigure(0, weight=1)
-        self.window.columnconfigure(1, weight=1, minsize=200)
+        self.window.columnconfigure(1, weight=1, minsize=280)
         self.window.columnconfigure(2, weight=1)
         self.window.rowconfigure(0, weight=1)
         self.window.rowconfigure(1, weight=100)
@@ -44,11 +44,11 @@ class CipherGenerator:
         scrollY = Scrollbar(tableFrame, orient="vertical")
         scrollX = Scrollbar(tableFrame, orient="horizontal")
         
-        self.table = Treeview(tableFrame, columns=('Col1', 'Col2'), show='headings', yscrollcommand=scrollY.set, xscrollcommand=scrollX.set)
-        self.table.heading("Col1", text="Find")
-        self.table.heading("Col2", text="Replace")
-        self.table.column("Col1", width=80, anchor="center", stretch=False)
-        self.table.column("Col2", width=80, anchor="center", stretch=False)
+        columns=("Col1", "Col2", "Col3")
+        self.table = Treeview(tableFrame, columns=columns, show="headings", yscrollcommand=scrollY.set, xscrollcommand=scrollX.set)
+        for column, text in zip(columns, ("Order", "Find", "Replace")):
+            self.table.heading(column, text=text)
+            self.table.column(column, width=80, anchor="center", stretch=False)
 
         scrollX.config(command=self.table.xview)
         scrollX.pack(side="bottom", fill="x")
@@ -76,7 +76,7 @@ class CipherGenerator:
             entry.insert(0, oldVal)
             entry.focus()
 
-            def cancelEdit(event=None): entry.destroy()
+            def cancelEdit(event): entry.destroy()
             def saveEdit(event):
                 entered = entry.get()
                 entry.destroy()
@@ -92,33 +92,52 @@ class CipherGenerator:
                 
                 self.simpleCiphers = []
                 self.swapCiphers = []
-                rows = []
                 finds = []
+                values = []
+                rows = []
+                backupOrder = lambda: rows[-1][0] if rows else "1"
                 for item in self.table.get_children():
-                    values = self.table.item(item)["values"]
-                    if len(values)==2:
-                        if values[0].strip():
-                            if values[0] in finds: messagebox.showerror("Duplication Error", "Cannot Find the same string twice.")
+                    value = self.table.item(item)["values"]
+                    if len(value)==3:
+                        for i in range(3): value[i] = str(value[i])
+                        if value[1].strip():
+                            if value[1] in finds: messagebox.showerror("Duplication Error", "Cannot Find the same string twice.")
                             else:
-                                opposite = [values[1], values[0]]
-                                if values[1] and opposite in rows: 
-                                    self.simpleCiphers.remove(opposite)
-                                    self.swapCiphers.append(opposite)
-                                else: self.simpleCiphers.append(values)
-                                rows.append(values)
-                                finds.append(values[0])
-                        elif values[1]: messagebox.showerror("Entry Error", "Specify string to find before specifying replacement.")
+                                try: value[0] = str(abs(int(value[0].strip())))
+                                except: value[0] = backupOrder()
+                                
+                                opposite = [value[2], value[1]]
+                                if opposite[0] and opposite in values: 
+                                    for i in range(len(self.simpleCiphers)):
+                                        if opposite == self.simpleCiphers[i][1:]:
+                                            rows[rows.index(self.simpleCiphers[i])][0] = value[0]
+                                            self.simpleCiphers.pop(i)
+                                            break
+                                    self.swapCiphers.append(value)
+                                else: self.simpleCiphers.append(value)
+                                rows.append(value)
+                                values.append(value[1:])
+                                finds.append(value[1])
+                        elif value[2]: messagebox.showerror("Entry Error", "Specify string to find before specifying replacement.")
+
+                print("normal", self.simpleCiphers)
+                print("swap", self.swapCiphers)
+                print()
 
                 self.table.delete(*self.table.get_children())
-                rows += [['','']]
-                for i in range(len(rows)): self.table.insert("", "end", values=rows[i], tags=('evenrow' if i % 2 == 0 else 'oddrow',))
+                rows.sort(key=lambda r: r[0])
+                rows += [[backupOrder(), "", ""]]
+                for i in range(len(rows)): self.table.insert("", "end", values=rows[i], tags=("oddrow" if i % 2 else "evenrow",))
 
             entry.bind("<FocusOut>", saveEdit)
             entry.bind("<Return>", saveEdit)
             entry.bind("<Escape>", cancelEdit)
         
         self.table.bind("<Double-1>", onDoubleClick)
-        self.table.insert("", "end", tags=("oddrow",))
+        self.table.insert("", "end", values=['1', '', ''],tags=("oddrow",))
+
+        self.simpleCiphers = []
+        self.swapCiphers = []
         
     def encipher(self, event=None):
         self.encText.delete("1.0", "end")
