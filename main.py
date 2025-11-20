@@ -60,49 +60,65 @@ class CipherGenerator:
         self.table.tag_configure('oddrow', background="#d3d3d3")
         self.table.tag_configure('evenrow', background="#aaaaaa")
         
-        def on_double_click(event):
+        def onDoubleClick(event):
             region = self.table.identify("region", event.x, event.y)
             if region != "cell": return  # prevents editing headers
 
-            row_id = self.table.identify_row(event.y)
-            col_id = self.table.identify_column(event.x)
-            if not row_id or not col_id: return
+            # Get ID codes of coordinates
+            row = self.table.identify_row(event.y)
+            col = self.table.identify_column(event.x)
+            if not row or not col: return
 
-            x, y, w, h = self.table.bbox(row_id, col_id)
-            old_value = self.table.set(row_id, col_id)
             entry = Entry(self.table)
+            x, y, w, h = self.table.bbox(row, col)
             entry.place(x=x, y=y, width=w, height=h)
-            entry.insert(0, old_value)
+            oldVal = self.table.set(row, col)
+            entry.insert(0, oldVal)
             entry.focus()
 
+            def cancelEdit(event=None): entry.destroy()
             def saveEdit(event):
-                new_value = entry.get()
-                self.table.set(row_id, col_id, new_value)
-                
-                rows = self.getTableRows()
-                if rows:
-                    rows+=[['','']]
-                    self.table.delete(*self.table.get_children())
-                    for i in range(len(rows)): self.table.insert("", "end", values=rows[i], tags=('evenrow' if i % 2 == 0 else 'oddrow',))
-                
+                entered = entry.get()
                 entry.destroy()
 
-            entry.bind("<Return>", saveEdit)
+                # Make Replace end with space or start with space if Find does.
+                if entered and col=="#2":
+                    find = self.table.set(row, "#1")
+                    if find:
+                        start, end = find[0] == ' ', find[-1] == ' '
+                        if start ^ (entered[0] == ' '): entered = ' ' + entered if start else entered[1:]
+                        if end ^ (entered[-1] == ' '): entered = entered + ' ' if end else entered[:-1]
+                self.table.set(row, col, entered)
+                
+                self.simpleCiphers = []
+                self.swapCiphers = []
+                rows = []
+                finds = []
+                for item in self.table.get_children():
+                    values = self.table.item(item)["values"]
+                    if len(values)==2:
+                        if values[0].strip():
+                            if values[0] in finds: messagebox.showerror("Duplication Error", "Cannot Find the same string twice.")
+                            else:
+                                opposite = [values[1], values[0]]
+                                if values[1] and opposite in rows: 
+                                    self.simpleCiphers.remove(opposite)
+                                    self.swapCiphers.append(opposite)
+                                else: self.simpleCiphers.append(values)
+                                rows.append(values)
+                                finds.append(values[0])
+                        elif values[1]: messagebox.showerror("Entry Error", "Specify string to find before specifying replacement.")
+
+                self.table.delete(*self.table.get_children())
+                rows += [['','']]
+                for i in range(len(rows)): self.table.insert("", "end", values=rows[i], tags=('evenrow' if i % 2 == 0 else 'oddrow',))
+
             entry.bind("<FocusOut>", saveEdit)
-            entry.bind("<Escape>", func=lambda: entry.destroy())
+            entry.bind("<Return>", saveEdit)
+            entry.bind("<Escape>", cancelEdit)
         
-        self.table.bind("<Double-1>", on_double_click)
-        
-        self.updatingTable = False
+        self.table.bind("<Double-1>", onDoubleClick)
         self.table.insert("", "end", tags=("oddrow",))
-        
-    def getTableRows(self):
-        rows = []
-        for item in self.table.get_children():
-            values = self.table.item(item)["values"]
-            if len(values)==2:
-                if values[0].strip() or values[1].strip(): rows.append(values)
-        return rows
         
     def encipher(self, event=None):
         self.encText.delete("1.0", "end")
