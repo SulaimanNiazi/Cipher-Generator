@@ -30,10 +30,10 @@ class CipherGenerator:
         Button(self.window, text="Copy to Clipboard", command=lambda: copy_to_clipboard(self.decText)).grid(row=2, column=0, sticky="nsew", padx=10, pady=10)
 
         # Enciphered section
-        Label(self.window, text="Ciphered text:", anchor="w").grid(row=0, column=2, sticky="nsew", padx=10, pady=10)
+        Label(self.window, text="Enter Ciphered text:", anchor="w").grid(row=0, column=2, sticky="nsew", padx=10, pady=10)
         self.encText = Text(self.window, height=20)
         self.encText.grid(row=1, column=2, sticky="nsew", padx=10, pady=10)
-        # self.encText.bind("<Return>", self.decipher)
+        self.encText.bind("<Return>", self.decipher)
         Button(self.window, text="Copy to Clipboard", command=lambda: copy_to_clipboard(self.encText)).grid(row=2, column=2, sticky="nsew", padx=10, pady=10)
 
         # Cipher table section
@@ -121,11 +121,14 @@ class CipherGenerator:
                                     return
                         
                         else: 
-                            rows = self.table.get_children()
-                            for i in range(rows.index(row) + 1, len(rows)):
-                                self.table.item(rows[i], tags=("even" if i % 2 else "odd",))
-                            self.table.delete(row)
                             self.ciphers.remove(oldRow)
+                            reorder = {order: str(i + 1) for i, order in enumerate(sorted(set([c[0] for c in self.ciphers]), key=int))}
+                            self.table.delete(*self.table.get_children())
+                            count = len(self.ciphers)
+                            for i in range(count):
+                                self.ciphers[i][0] = reorder[self.ciphers[i][0]]
+                                self.table.insert("", "end", values=self.ciphers[i], tags=("odd" if i % 2 else "even",))
+                            self.table.insert("", "end", values=[newOrder(), "", ""], tags=("odd" if count % 2 else "even",))
                             return
                     
                     elif col == "#3":
@@ -174,7 +177,7 @@ class CipherGenerator:
         self.encText.delete("1.0", "end")
         text = self.decText.get("1.0", "end").strip()
         if text:
-            words = [f" {w} " for w in text.replace(".", " . ").split() if w]
+            words = [f" {w} " for w in text.replace(". ", " . ").split() if w]
             
             if self.ciphers:
                 order = 1
@@ -187,11 +190,7 @@ class CipherGenerator:
 
                 for cipher in ciphers:
                     for i in range(len(words)):
-                        if words[i] == " . ": continue
-                        if len(cipher)==2:
-                            words[i] = "".join(cipher[0][0] if c == cipher[0][1] else cipher[0][1] if c == cipher[0][0] else c for c in words[i])
-                        else:
-                            words[i] = words[i].replace(cipher[0][0], cipher[0][1])
+                        if words[i] != " . ": words[i] = "".join(cipher[0][0] if c == cipher[0][1] else cipher[0][1] if c == cipher[0][0] else c for c in words[i]) if len(cipher)==2 else words[i].replace(cipher[0][0], cipher[0][1])
             
             output = " ".join(word.strip() for word in words).replace(" .", ".")
 
@@ -202,7 +201,21 @@ class CipherGenerator:
         text = self.encText.get("1.0", "end").strip()
         if text:
             words = [f' {w} ' for w in text.split() if w]
-            print(words)
+            
+            if self.ciphers:
+                order = 0
+                ciphers = []
+                for cipher in self.ciphers:
+                    if cipher[2]:
+                        if cipher[0] != str(order):
+                            order+=1
+                            ciphers.append([])
+                        ciphers[-1].append([cipher[2], cipher[1]])
+
+                for cipher in ciphers:
+                    for i in range(len(words)):
+                        if words[i] != " . ": words[i] = "".join(cipher[0][0] if c == cipher[0][1] else cipher[0][1] if c == cipher[0][0] else c for c in words[i]) if len(cipher)==2 else words[i].replace(cipher[0][0], cipher[0][1])
+            
             
             output = " ".join(word.strip() for word in words)
 
