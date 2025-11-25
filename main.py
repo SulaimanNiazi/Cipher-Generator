@@ -84,60 +84,91 @@ class CipherGenerator:
                 entry.destroy()
                 if entered == prev: return
 
-                fullRow = [self.table.set(row, f"#{n}") for n in range(1, 4)]
-                backupOrder = lambda: rows[-1][0] if rows else "1"
+                oldRow = [self.table.set(row, f"#{n}") for n in range(1, 4)]
+                if col != "#2" and not oldRow[1]:
+                    messagebox.showerror("Entry Error", "Specify string to find first.")
+                    return
+                newRow = oldRow.copy()
+                newRow[int(col[-1])-1] = entered
+                newOrder = lambda: str(int(self.ciphers[-1][0]) + 1 if self.ciphers else 1)
+                isAnti = lambda c1, c2: c2[1:] == [c1[2], c1[1]]
 
                 if col == "#1":
+                    next = int(newOrder())
                     try: 
                         order = abs(int(entered.strip()))
-                        entered = str(order) if order else "1"
-                    except: entered = backupOrder()
+                        if order >= next: raise ValueError()
+                        elif order: entered = str(order) 
+                        else: entered = "1"
+                    except: entered = str(next - 1)
+                    
+                    count = len(self.ciphers)
+                    for i in range(count):
+                        if self.ciphers[i] == oldRow or isAnti(self.ciphers[i], oldRow): self.ciphers[i][0] = entered
+                        elif entered == self.ciphers[i][0]: self.ciphers[i][0] = prev
 
-                elif col == "#2":
-                    if entered.strip():
-                        for cipher in self.ciphers:
-                            if entered == cipher[1]:
-                                messagebox.showerror("Duplication Error", "Cannot Find the same string twice.")
-                                return
-                
-                elif col == "#3":
-                    if fullRow[1]:
+                    self.ciphers.sort(key=lambda r: int(r[0]))
+                    self.table.delete(*self.table.get_children())
+                    rows = self.ciphers + [[str(next), "", ""]]
+                    for i in range(len(rows)): self.table.insert("", "end", values=rows[i], tags=("odd" if i % 2 else "even",))
+
+                else:
+                    if col == "#2":
+                        if entered.strip():
+                            for cipher in self.ciphers:
+                                if entered == cipher[1]:
+                                    messagebox.showerror("Duplication Error", "Cannot Find the same string twice.")
+                                    return
+                            
+                            self.ciphers.append(newRow)
+                            self.table.set(row, col, entered)
+                            
+                            if oldRow in self.ciphers: self.ciphers.remove(oldRow)
+                            else: self.table.insert("", "end", values=[newOrder(), "", ""], tags=("odd" if len(self.ciphers) % 2 else "even",))
+                        
+                        else: 
+                            rows = self.table.get_children()
+                            for i in range(rows.index(row) + 1, len(rows)):
+                                self.table.item(rows[i], tags=("even" if i % 2 else "odd",))
+                            self.table.delete(row)
+                            self.ciphers.remove(oldRow)
+                            return
+                    
+                    elif col == "#3":
                         if entered:
-                            end, start = [fullRow[1][n] == " " for n in range(-1, 1)]
-                            if start ^ (entered[0] == " "): entered = " " + entered if start else entered[1:]
-                            if end ^ (entered[-1] == " "): entered = entered + " " if end else entered[:-1]
-                    else:
-                        messagebox.showerror("Entry Error", "Specify string to find before specifying replacement.")
-                        return
+                            end, start = [oldRow[1][n] == " " for n in range(-1, 1)]
+                            if start ^ (entered[0] == " "): newRow[2] = entered = " " + entered if start else entered[1:]
+                            if end ^ (entered[-1] == " "): newRow[2] = entered = entered + " " if end else entered[:-1]
 
-                self.table.set(row, col, entered)
-                values = []
-                self.ciphers = []
-                rows = []
-                for item in self.table.get_children():
-                    value = self.table.item(item)["values"]
-                    if value[1].strip():
-                        opposite = [value[2], value[1]]
-                        if opposite[0] and opposite in values: 
-                            for i in range(len(self.ciphers)):
-                                if opposite == self.ciphers[i][1:]:
-                                    rows[rows.index(self.ciphers[i])][0] = value[0]
-                                    break
-                        self.ciphers.append(value)
-                        rows.append(value)
-                        values.append(value[1:])
+                        self.ciphers.append(newRow)
+                        self.table.set(row, col, entered)
 
-                self.table.delete(*self.table.get_children())
-                rows.sort(key=lambda r: r[0])
-                rows += [[backupOrder(), "", ""]]
-                for i in range(len(rows)): self.table.insert("", "end", values=rows[i], tags=("odd" if i % 2 else "even",))
+                        if oldRow in self.ciphers: self.ciphers.remove(oldRow)
+                        else: self.table.insert("", "end", values=[newOrder(), "", ""], tags=("odd" if len(self.ciphers) % 2 else "even",))
+                    
+                    if newRow[2] or oldRow[2]:
+                        count = len(self.ciphers)
+                        orders = []
+                        for i in range(count):
+                            if isAnti(self.ciphers[i], oldRow): self.ciphers[i][0] = newOrder()
+                            if isAnti(self.ciphers[i], newRow): self.ciphers[i][0] = newRow[0]
+                            if self.ciphers[i][0] not in orders: orders.append(self.ciphers[i][0])
+
+                        self.ciphers.sort(key=lambda r: int(r[0]))
+                        reorder = {order: str(i + 1) for i, order in enumerate(sorted(orders, key=int))}
+
+                        self.table.delete(*self.table.get_children())
+                        for i in range(count):
+                            self.ciphers[i][0] = reorder[self.ciphers[i][0]]
+                            self.table.insert("", "end", values=self.ciphers[i], tags=("odd" if i % 2 else "even",))
+                        self.table.insert("", "end", values=[newOrder(), "", ""], tags=("odd" if count % 2 else "even",))
 
             entry.bind("<FocusOut>", save)
             entry.bind("<Return>", save)
             entry.bind("<Escape>", cancel)
         
         self.table.bind("<Double-1>", onDoubleClick)
-        self.table.insert("", "end", values=["1", "", ""],tags=("odd",))
+        self.table.insert("", "end", values=["1", "", ""],tags=("even",))
         
     def encipher(self, event=None):
         self.encText.delete("1.0", "end")
