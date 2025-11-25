@@ -30,10 +30,10 @@ class CipherGenerator:
         Button(self.window, text="Copy to Clipboard", command=lambda: copy_to_clipboard(self.decText)).grid(row=2, column=0, sticky="nsew", padx=10, pady=10)
 
         # Enciphered section
-        Label(self.window, text="Enter Ciphered text:", anchor="w").grid(row=0, column=2, sticky="nsew", padx=10, pady=10)
+        Label(self.window, text="Ciphered text:", anchor="w").grid(row=0, column=2, sticky="nsew", padx=10, pady=10)
         self.encText = Text(self.window, height=20)
         self.encText.grid(row=1, column=2, sticky="nsew", padx=10, pady=10)
-        self.encText.bind("<Return>", self.decipher)
+        # self.encText.bind("<Return>", self.decipher)
         Button(self.window, text="Copy to Clipboard", command=lambda: copy_to_clipboard(self.encText)).grid(row=2, column=2, sticky="nsew", padx=10, pady=10)
 
         # Cipher table section
@@ -119,12 +119,6 @@ class CipherGenerator:
                                 if entered == cipher[1]:
                                     messagebox.showerror("Duplication Error", "Cannot Find the same string twice.")
                                     return
-                            
-                            self.ciphers.append(newRow)
-                            self.table.set(row, col, entered)
-                            
-                            if oldRow in self.ciphers: self.ciphers.remove(oldRow)
-                            else: self.table.insert("", "end", values=[newOrder(), "", ""], tags=("odd" if len(self.ciphers) % 2 else "even",))
                         
                         else: 
                             rows = self.table.get_children()
@@ -140,28 +134,34 @@ class CipherGenerator:
                             if start ^ (entered[0] == " "): newRow[2] = entered = " " + entered if start else entered[1:]
                             if end ^ (entered[-1] == " "): newRow[2] = entered = entered + " " if end else entered[:-1]
 
-                        self.ciphers.append(newRow)
-                        self.table.set(row, col, entered)
+                    self.ciphers.append(newRow)
+                    self.table.set(row, col, entered)
 
-                        if oldRow in self.ciphers: self.ciphers.remove(oldRow)
-                        else: self.table.insert("", "end", values=[newOrder(), "", ""], tags=("odd" if len(self.ciphers) % 2 else "even",))
+                    if oldRow in self.ciphers: self.ciphers.remove(oldRow)
+                    else: self.table.insert("", "end", values=[newOrder(), "", ""], tags=("odd" if len(self.ciphers) % 2 else "even",))
                     
                     if newRow[2] or oldRow[2]:
                         count = len(self.ciphers)
                         orders = []
+                        changed = False
                         for i in range(count):
-                            if isAnti(self.ciphers[i], oldRow): self.ciphers[i][0] = newOrder()
-                            if isAnti(self.ciphers[i], newRow): self.ciphers[i][0] = newRow[0]
+                            if isAnti(self.ciphers[i], oldRow):
+                                self.ciphers[i][0] = newOrder()
+                                changed = True
+                            if isAnti(self.ciphers[i], newRow):
+                                self.ciphers[i][0] = newRow[0]
+                                changed = True
                             if self.ciphers[i][0] not in orders: orders.append(self.ciphers[i][0])
 
-                        self.ciphers.sort(key=lambda r: int(r[0]))
-                        reorder = {order: str(i + 1) for i, order in enumerate(sorted(orders, key=int))}
+                        if changed:
+                            self.ciphers.sort(key=lambda r: int(r[0]))
+                            reorder = {order: str(i + 1) for i, order in enumerate(sorted(orders, key=int))}
 
-                        self.table.delete(*self.table.get_children())
-                        for i in range(count):
-                            self.ciphers[i][0] = reorder[self.ciphers[i][0]]
-                            self.table.insert("", "end", values=self.ciphers[i], tags=("odd" if i % 2 else "even",))
-                        self.table.insert("", "end", values=[newOrder(), "", ""], tags=("odd" if count % 2 else "even",))
+                            self.table.delete(*self.table.get_children())
+                            for i in range(count):
+                                self.ciphers[i][0] = reorder[self.ciphers[i][0]]
+                                self.table.insert("", "end", values=self.ciphers[i], tags=("odd" if i % 2 else "even",))
+                            self.table.insert("", "end", values=[newOrder(), "", ""], tags=("odd" if count % 2 else "even",))
 
             entry.bind("<FocusOut>", save)
             entry.bind("<Return>", save)
@@ -174,10 +174,26 @@ class CipherGenerator:
         self.encText.delete("1.0", "end")
         text = self.decText.get("1.0", "end").strip()
         if text:
-            words = [f' {w} ' for w in text.split() if w]
-            print(words)
+            words = [f" {w} " for w in text.replace(".", " . ").split() if w]
             
-            output = " ".join(word.strip() for word in words)
+            if self.ciphers:
+                order = 1
+                ciphers = [[]]
+                for cipher in self.ciphers:
+                    if cipher[0] != str(order):
+                        order+=1
+                        ciphers.append([])
+                    ciphers[-1].append(cipher[1:])
+
+                for cipher in ciphers:
+                    for i in range(len(words)):
+                        if words[i] == " . ": continue
+                        if len(cipher)==2:
+                            words[i] = "".join(cipher[0][0] if c == cipher[0][1] else cipher[0][1] if c == cipher[0][0] else c for c in words[i])
+                        else:
+                            words[i] = words[i].replace(cipher[0][0], cipher[0][1])
+            
+            output = " ".join(word.strip() for word in words).replace(" .", ".")
 
             self.encText.insert("1.0", output)
 
